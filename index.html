@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Migräne Log">
+  <meta name="theme-color" content="#0B0F17">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
+  <link rel="icon" type="image/png" href="icon.png">
+  <title>Migräne &amp; Tabletten Log</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0B0F17;
+      --surface: #151C28;
+      --surface-hover: #1E283A;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --migraine: #F43F5E;
+      --migraine-bg: rgba(244, 63, 94, 0.14);
+      --migraine-border: rgba(244, 63, 94, 0.35);
+      --pill: #0EA5E9;
+      --pill-bg: rgba(14, 165, 233, 0.14);
+      --pill-border: rgba(14, 165, 233, 0.35);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      overscroll-behavior-y: none;
+    }
+
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+    :focus-visible { outline: 2px solid #7DD3FC; outline-offset: 2px; }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 110px);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header, .section-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    h1 { font-size: 1.35rem; letter-spacing: -0.02em; margin: 0; }
+    .section-title { font-size: 0.95rem; font-weight: 600; color: var(--text-muted); margin: 0; }
+
+    .clock {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      background: var(--surface);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    /* Erfassung mit einem Tipp */
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .tap-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 24px 14px;
+      min-height: 148px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.12s ease;
+    }
+    .tap-btn:active { transform: scale(0.95); }
+    .tap-btn.migraine { background: linear-gradient(160deg, var(--migraine-bg), var(--surface)); border-color: var(--migraine-border); }
+    .tap-btn.pill { background: linear-gradient(160deg, var(--pill-bg), var(--surface)); border-color: var(--pill-border); }
+    .btn-icon { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; font-size: 1.5rem; }
+    .migraine .btn-icon { background: rgba(244, 63, 94, 0.22); }
+    .pill .btn-icon { background: rgba(14, 165, 233, 0.22); }
+    .btn-title { font-size: 1.05rem; font-weight: 650; }
+    .btn-sub { font-size: 0.8rem; color: var(--text-muted); }
+
+    /* Monatsübersicht */
+    .month { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 10px 14px 16px; }
+    .month-nav { display: flex; justify-content: space-between; align-items: center; }
+    .month-nav h2 { font-size: 1rem; margin: 0; }
+    .nav-btn { background: none; border: none; width: 44px; height: 44px; font-size: 1.4rem; border-radius: 10px; }
+    .nav-btn:disabled { opacity: 0.25; cursor: default; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; text-align: center; margin-top: 4px; }
+    .stat b { display: block; font-size: 1.9rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .stat span, .breakdown { font-size: 0.82rem; color: var(--text-muted); }
+    .breakdown { text-align: center; margin: 10px 0 0; line-height: 1.45; }
+    .notice {
+      margin: 12px 0 0;
+      padding: 11px 13px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      line-height: 1.45;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      color: #FDE68A;
+    }
+
+    /* Verlauf */
+    .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tool-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 12px;
+    }
+    .tool-btn:active, .log-item:active { background: var(--surface-hover); }
+    .backup-info { font-size: 0.82rem; color: var(--text-muted); margin: 10px 0 0; line-height: 1.45; }
+
+    .log-list { display: flex; flex-direction: column; gap: 10px; }
+    .log-item {
+      width: 100%;
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px 15px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .log-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .log-type { font-weight: 600; font-size: 0.95rem; display: block; }
+    .log-time, .log-detail { font-size: 0.84rem; color: var(--text-muted); display: block; margin-top: 2px; }
+    .log-edit { font-size: 0.82rem; color: #7DD3FC; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .dot.migraine { background: var(--migraine); }
+    .dot.pill { background: var(--pill); }
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      padding: 32px 16px;
+      background: var(--surface);
+      border-radius: 18px;
+      border: 1px dashed var(--border);
+    }
+
+    /* Meldung am unteren Rand */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom) + 16px);
+      width: min(444px, calc(100% - 36px));
+      transform: translateX(-50%);
+      background: #0F2F2A;
+      border: 1px solid #1F7A62;
+      color: #A7F3D0;
+      padding: 8px 8px 8px 16px;
+      min-height: 54px;
+      border-radius: 14px;
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.2s ease, visibility 0.2s;
+    }
+    .toast.visible { visibility: visible; opacity: 1; }
+    .toast span { flex: 1; }
+    .toast button { background: none; border: none; color: var(--text); font-weight: 600; text-decoration: underline; min-height: 44px; padding: 4px 7px; font-size: 0.86rem; }
+
+    /* Bearbeiten */
+    dialog {
+      width: min(444px, calc(100% - 28px));
+      max-height: calc(100dvh - 60px);
+      overflow-y: auto;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
+    dialog h2 { margin: 0 0 14px; font-size: 1.15rem; }
+    .field { display: block; margin-bottom: 14px; font-size: 0.86rem; color: var(--text-muted); }
+    .field input, .field select {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      margin-top: 6px;
+      min-height: 46px;
+      padding: 9px 12px;
+      font-size: 16px; /* verhindert den Auto-Zoom auf iOS */
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .end-row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
+    .end-row .field { flex: 1; min-width: 0; margin: 0; }
+    .form-error { color: #FDA4AF; font-size: 0.88rem; margin: 0 0 12px; }
+    .dialog-actions { display: flex; gap: 8px; }
+    .dialog-actions .tool-btn { background: var(--surface-hover); }
+    .dialog-actions .save { margin-left: auto; background: #0369A1; font-weight: 600; }
+    .dialog-actions .danger { color: #FDA4AF; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>Migräne &amp; Tabletten</h1>
+      <div class="clock" id="liveClock">--:--</div>
+    </header>
+
+    <section class="action-grid" aria-label="Schnellerfassung">
+      <button type="button" class="tap-btn migraine" id="btnMigraine">
+        <span class="btn-icon" aria-hidden="true">⚡</span>
+        <span class="btn-title">Migräne</span>
+        <span class="btn-sub">Jetzt erfassen</span>
+      </button>
+      <button type="button" class="tap-btn pill" id="btnPill">
+        <span class="btn-icon" aria-hidden="true">💊</span>
+        <span class="btn-title">Tablette</span>
+        <span class="btn-sub">Einnahme erfassen</span>
+      </button>
+    </section>
+
+    <section class="month" aria-label="Monatsübersicht">
+      <div class="month-nav">
+        <button type="button" class="nav-btn" id="prevMonth" aria-label="Vorheriger Monat">‹</button>
+        <h2 id="monthTitle" aria-live="polite"></h2>
+        <button type="button" class="nav-btn" id="nextMonth" aria-label="Nächster Monat">›</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="statAttacks">0</b><span>Attacken</span></div>
+        <div class="stat"><b id="statDays">0</b><span>Einnahmetage</span></div>
+      </div>
+      <p class="breakdown" id="breakdown"></p>
+      <p class="notice" id="notice" hidden></p>
+    </section>
+
+    <div class="section-header">
+      <h2 class="section-title">Verlauf (<span id="entryCount">0</span>)</h2>
+    </div>
+    <section class="log-list" id="logList" aria-label="Gespeicherte Einträge"></section>
+
+    <section aria-label="Daten sichern und weitergeben">
+      <div class="tools">
+        <button type="button" class="tool-btn" id="backupBtn">Backup sichern</button>
+        <button type="button" class="tool-btn" id="importBtn">Backup laden</button>
+        <button type="button" class="tool-btn" id="exportCsvBtn">CSV Export</button>
+        <button type="button" class="tool-btn" id="copyBtn">Kopieren</button>
+      </div>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <p class="backup-info" id="backupInfo"></p>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">
+    <span id="toastMsg" role="status" aria-live="polite"></span>
+    <button type="button" id="toastDetails" hidden>Details</button>
+    <button type="button" id="toastUndo" hidden>Rückgängig</button>
+  </div>
+
+  <dialog id="editDialog" aria-labelledby="editTitle">
+    <form id="editForm" novalidate>
+      <h2 id="editTitle"></h2>
+      <label class="field"><span id="startLabel"></span>
+        <input type="datetime-local" id="fStart">
+      </label>
+
+      <div id="migraineFields">
+        <div class="end-row">
+          <label class="field">Ende (optional)
+            <input type="datetime-local" id="fEnd">
+          </label>
+          <button type="button" class="tool-btn" id="endNow">Jetzt</button>
+        </div>
+        <label class="field">Stärke
+          <select id="fStrength"></select>
+        </label>
+      </div>
+
+      <div id="pillFields">
+        <label class="field">Medikament
+          <input type="text" id="fMed" list="medList" maxlength="80" autocomplete="off">
+        </label>
+        <datalist id="medList"></datalist>
+        <label class="field">Dosis
+          <input type="text" id="fDose" maxlength="40" placeholder="z. B. 400 mg" autocomplete="off">
+        </label>
+        <label class="field">Art
+          <select id="fClass"></select>
+        </label>
+      </div>
+
+      <p class="form-error" id="formError" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="tool-btn danger" id="deleteBtn">Löschen</button>
+        <button type="button" class="tool-btn save" id="cancelBtn" style="background:none;font-weight:400">Abbrechen</button>
+        <button type="submit" class="tool-btn save" style="margin-left:0">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = 'migraene_tracker_entries_v1'; // unverändert: alte Einträge bleiben erhalten
+    const BACKUP_KEY = 'migraene_tracker_last_backup';
+    const MED_CLASSES = {
+      '': 'Nicht angegeben',
+      triptan: 'Triptan',
+      simple: 'Einfaches Schmerzmittel (z. B. Ibuprofen, ASS, Paracetamol)',
+      strong: 'Kombi-Schmerzmittel, Opioid oder Ergotamin',
+      prevent: 'Vorbeugung (zählt nicht mit)'
+    };
+    const CLASS_SHORT = { '': 'ohne Angabe', triptan: 'Triptan', simple: 'einfaches Schmerzmittel', strong: 'Kombi/Opioid/Ergotamin' };
+
+    const $ = id => document.getElementById(id);
+    let storageBlocked = false;
+    let entries = loadEntries();
+    let toastTimer = null;
+    let undoAction = null;
+    let toastEntryId = null;
+    let editingId = null;
+    const today = new Date();
+    let shownMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+    /* ---------- Speichern und Laden ---------- */
+
+    // Gibt einen geprüften Eintrag zurück oder null, wenn er unbrauchbar ist.
+    function cleanEntry(e) {
+      if (!e || typeof e !== 'object') return null;
+      if (e.type !== 'migraine' && e.type !== 'pill') return null;
+      if (typeof e.id !== 'string' || !e.id) return null;
+      if (typeof e.timestamp !== 'string' || isNaN(new Date(e.timestamp))) return null;
+      const out = { id: e.id, type: e.type, timestamp: new Date(e.timestamp).toISOString() };
+      if (e.type === 'migraine') {
+        if (typeof e.end === 'string' && new Date(e.end) >= new Date(e.timestamp)) out.end = new Date(e.end).toISOString();
+        if (Number.isInteger(e.strength) && e.strength >= 1 && e.strength <= 10) out.strength = e.strength;
+      } else {
+        if (typeof e.med === 'string' && e.med) out.med = e.med.slice(0, 80);
+        if (typeof e.dose === 'string' && e.dose) out.dose = e.dose.slice(0, 40);
+        if (typeof e.medClass === 'string' && e.medClass && Object.hasOwn(MED_CLASSES, e.medClass)) out.medClass = e.medClass;
+      }
+      return out;
+    }
+
+    function sortEntries(list) {
+      return list.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    }
+
+    function loadEntries() {
+      let raw = null;
+      try {
+        raw = localStorage.getItem(STORAGE_KEY);
+      } catch (e) {
+        storageBlocked = true;
+        return [];
+      }
+      if (!raw) return [];
+      let list = [];
+      let damaged = false;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) throw new Error('kein Array');
+        list = parsed.map(cleanEntry).filter(Boolean);
+        damaged = list.length !== parsed.length;
+      } catch (e) {
+        damaged = true;
+      }
+      if (damaged) {
+        // Originaldaten zur Seite legen, bevor irgendetwas überschrieben wird
+        try {
+          localStorage.setItem(STORAGE_KEY + '_defekt_' + Date.now(), raw);
+        } catch (e) {
+          storageBlocked = true;
+        }
+        setTimeout(() => alert('Ein Teil der gespeicherten Daten war nicht lesbar. ' +
+          (storageBlocked ? 'Zum Schutz der Daten wird nichts Neues gespeichert.' : 'Das Original wurde separat aufbewahrt.')), 0);
+      }
+      return sortEntries(list);
+    }
+
+    // Übernimmt die neue Liste nur, wenn das Speichern wirklich geklappt hat.
+    function commit(next) {
+      sortEntries(next);
+      try {
+        if (storageBlocked) throw new Error('Speicher gesperrt');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch (e) {
+        alert('Speichern fehlgeschlagen. Die Änderung wurde NICHT übernommen. Bitte sichere ein Backup und prüfe, ob du im privaten Modus bist oder der Speicher voll ist.');
+        return false;
+      }
+      entries = next;
+      render();
+      return true;
+    }
+
+    /* ---------- Hilfen ---------- */
+
+    const pad = n => String(n).padStart(2, '0');
+    const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+    const fmtTime = d => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const fmtDate = d => d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+    const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const toLocalInput = d => `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const typeLabel = e => e.type === 'migraine' ? 'Migräne' : 'Tablette';
+    const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+    function formatDateTime(iso) {
+      const d = new Date(iso);
+      return `${fmtDate(d)} · ${fmtTime(d)} Uhr`;
+    }
+
+    function details(e) {
+      const parts = [];
+      if (e.type === 'migraine') {
+        if (e.strength) parts.push(`Stärke ${e.strength}/10`);
+        if (e.end) {
+          const min = Math.round((new Date(e.end) - new Date(e.timestamp)) / 60000);
+          parts.push(`Dauer ${Math.floor(min / 60)} Std. ${min % 60} Min.`);
+        }
+      } else {
+        if (e.med || e.dose) parts.push([e.med, e.dose].filter(Boolean).join(' '));
+        if (e.medClass === 'prevent') parts.push('Vorbeugung');
+      }
+      return parts.join(' · ');
+    }
+
+    function updateClock() {
+      $('liveClock').textContent = fmtTime(new Date()) + ' Uhr';
+    }
+
+    /* ---------- Erfassen, Löschen, Meldungen ---------- */
+
+    function addEntry(type) {
+      const now = new Date();
+      const entry = { id: newId(), type, timestamp: now.toISOString() };
+      if (!commit([entry, ...entries])) return;
+      shownMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      render();
+      if (navigator.vibrate) navigator.vibrate(25);
+      showToast(`${typeLabel(entry)} um ${fmtTime(now)} gespeichert`, {
+        undo: () => commit(entries.filter(e => e.id !== entry.id)),
+        entryId: entry.id
+      });
+    }
+
+    function deleteEntry(id) {
+      const removed = entries.find(e => e.id === id);
+      if (!removed || !commit(entries.filter(e => e.id !== id))) return;
+      showToast('Eintrag gelöscht', {
+        undo: () => entries.some(e => e.id === id) || commit([...entries, removed])
+      });
+    }
+
+    // „Rückgängig“ und „Details“ erscheinen nur, wenn sie zur Meldung gehören.
+    function showToast(message, { undo = null, entryId = null } = {}) {
+      undoAction = undo;
+      toastEntryId = entryId;
+      $('toastMsg').textContent = message;
+      $('toastUndo').hidden = !undo;
+      $('toastDetails').hidden = !entryId;
+      $('toast').classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, undo ? 7000 : 3500);
+    }
+
+    function hideToast() {
+      clearTimeout(toastTimer);
+      $('toast').classList.remove('visible');
+      undoAction = null;
+      toastEntryId = null;
+    }
+
+    /* ---------- Anzeige ---------- */
+
+    function render() {
+      $('entryCount').textContent = entries.length;
+      renderMonth();
+      renderBackupInfo();
+
+      if (entries.length === 0) {
+        $('logList').innerHTML = '<div class="empty-state">Noch keine Einträge vorhanden.<br>Tippe oben auf einen Button, um den aktuellen Zeitpunkt zu speichern.</div>';
+        return;
+      }
+      $('logList').innerHTML = entries.map(e => {
+        const info = details(e);
+        return `
+          <button type="button" class="log-item" data-id="${esc(e.id)}">
+            <span class="dot ${e.type}"></span>
+            <span class="log-body">
+              <span class="log-type">${typeLabel(e)}</span>
+              <span class="log-time">${formatDateTime(e.timestamp)}</span>
+              ${info ? `<span class="log-detail">${esc(info)}</span>` : ''}
+            </span>
+            <span class="log-edit">Bearbeiten</span>
+          </button>`;
+      }).join('');
+    }
+
+    function monthStats(month) {
+      const inMonth = entries.filter(e => {
+        const d = new Date(e.timestamp);
+        return d.getFullYear() === month.getFullYear() && d.getMonth() === month.getMonth();
+      });
+      const all = new Set();
+      const byClass = {};
+      inMonth.filter(e => e.type === 'pill' && e.medClass !== 'prevent').forEach(e => {
+        const day = dayKey(new Date(e.timestamp));
+        all.add(day);
+        (byClass[e.medClass || ''] ||= new Set()).add(day);
+      });
+      return { attacks: inMonth.filter(e => e.type === 'migraine').length, days: all.size, byClass };
+    }
+
+    function renderMonth() {
+      const now = new Date();
+      const s = monthStats(shownMonth);
+      $('monthTitle').textContent = shownMonth.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+      $('nextMonth').disabled = shownMonth >= new Date(now.getFullYear(), now.getMonth(), 1);
+      $('statAttacks').textContent = s.attacks;
+      $('statDays').textContent = s.days;
+      const classes = Object.keys(s.byClass);
+      $('breakdown').textContent = classes.length
+        ? 'Tage je Art: ' + classes.map(c => `${CLASS_SHORT[c]} ${s.byClass[c].size}`).join(', ')
+        : 'Mehrere Tabletten am selben Tag zählen als ein Einnahmetag.';
+
+      // Schwellen nach ICHD-3 (8.2): einfache Schmerzmittel ab 15 Tagen, sonst und bei Mischung ab 10
+      const limit = classes.length === 1 && classes[0] === 'simple' ? 15 : 10;
+      $('notice').hidden = s.days < limit;
+      $('notice').textContent = `${s.days} Einnahmetage in diesem Monat. Ab ${limit} Tagen pro Monat über mehr als 3 Monate können Akutmedikamente selbst Kopfschmerzen auslösen (ICHD-3). Sprich das bitte ärztlich an und setze verordnete Medikamente nicht eigenmächtig ab.`;
+    }
+
+    function renderBackupInfo() {
+      let last = null;
+      try { last = localStorage.getItem(BACKUP_KEY); } catch (e) { /* nur Anzeige */ }
+      $('backupInfo').textContent = 'Deine Daten liegen nur auf diesem Gerät. ' +
+        (last ? `Letztes Backup: ${formatDateTime(last)}.` : 'Noch kein Backup gesichert.');
+    }
+
+    /* ---------- Bearbeiten ---------- */
+
+    $('fStrength').innerHTML = '<option value="">Nicht angegeben</option>' +
+      Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}${i === 0 ? ' (leicht)' : i === 9 ? ' (unerträglich)' : ''}</option>`).join('');
+    $('fClass').innerHTML = Object.entries(MED_CLASSES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+
+    function openEdit(id) {
+      const e = entries.find(x => x.id === id);
+      if (!e) return;
+      hideToast();
+      editingId = id;
+      const isMigraine = e.type === 'migraine';
+      $('editTitle').textContent = isMigraine ? 'Migräne bearbeiten' : 'Tablette bearbeiten';
+      $('startLabel').textContent = isMigraine ? 'Beginn' : 'Einnahme';
+      $('migraineFields').hidden = !isMigraine;
+      $('pillFields').hidden = isMigraine;
+      $('fStart').value = toLocalInput(new Date(e.timestamp));
+      $('fEnd').value = e.end ? toLocalInput(new Date(e.end)) : '';
+      $('fStrength').value = e.strength || '';
+      $('fMed').value = e.med || '';
+      $('fDose').value = e.dose || '';
+      $('fClass').value = e.medClass || '';
+      $('medList').innerHTML = [...new Set(entries.map(x => x.med).filter(Boolean))].map(m => `<option value="${esc(m)}">`).join('');
+      $('formError').hidden = true;
+      $('editDialog').showModal();
+    }
+
+    function formError(msg) {
+      $('formError').textContent = msg;
+      $('formError').hidden = false;
+    }
+
+    // Bekanntes Medikament: Dosis und Art vom letzten Mal vorschlagen
+    $('fMed').addEventListener('change', () => {
+      const name = $('fMed').value.trim().toLowerCase();
+      const known = name && entries.find(e => e.id !== editingId && (e.med || '').toLowerCase() === name);
+      if (!known) return;
+      if (!$('fDose').value) $('fDose').value = known.dose || '';
+      if (!$('fClass').value) $('fClass').value = known.medClass || '';
+    });
+
+    $('editForm').addEventListener('submit', ev => {
+      ev.preventDefault();
+      const old = entries.find(e => e.id === editingId);
+      if (!old) return $('editDialog').close();
+
+      // Unveränderte Zeiten behalten ihre Sekunden
+      const readTime = (input, oldIso) =>
+        oldIso && input.value === toLocalInput(new Date(oldIso)) ? new Date(oldIso) : new Date(input.value);
+      const start = readTime($('fStart'), old.timestamp);
+      const latest = Date.now() + 60000;
+      if (isNaN(start)) return formError('Bitte gib Datum und Uhrzeit an.');
+      if (start > latest) return formError('Der Zeitpunkt liegt in der Zukunft.');
+
+      const next = { id: old.id, type: old.type, timestamp: start.toISOString() };
+      if (old.type === 'migraine') {
+        if ($('fEnd').value) {
+          let end = readTime($('fEnd'), old.end);
+          if ($('fEnd').value === $('fStart').value && end < start) end = start;
+          if (end < start) return formError('Das Ende liegt vor dem Beginn.');
+          if (end > latest) return formError('Das Ende liegt in der Zukunft.');
+          next.end = end.toISOString();
+        }
+        if ($('fStrength').value) next.strength = Number($('fStrength').value);
+      } else {
+        if ($('fMed').value.trim()) next.med = $('fMed').value.trim();
+        if ($('fDose').value.trim()) next.dose = $('fDose').value.trim();
+        if ($('fClass').value) next.medClass = $('fClass').value;
+      }
+      if (commit(entries.map(e => e.id === old.id ? next : e))) {
+        $('editDialog').close();
+        showToast('Änderung gespeichert');
+      }
+    });
+
+    $('endNow').addEventListener('click', () => { $('fEnd').value = toLocalInput(new Date()); });
+    $('cancelBtn').addEventListener('click', () => $('editDialog').close());
+    $('deleteBtn').addEventListener('click', () => { $('editDialog').close(); deleteEntry(editingId); });
+
+    /* ---------- Export, Backup, Import ---------- */
+
+    // Teilen-Menü, wo möglich (iPhone), sonst Download. false = abgebrochen
+    async function deliverFile(name, content, type) {
+      const file = new File([content], name, { type });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return true;
+        } catch (e) {
+          if (e.name === 'AbortError') return false;
+        }
+      }
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return true;
+    }
+
+    function csvCell(v) {
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // keine Formeln in Excel/Numbers
+      return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+
+    function buildCsv() {
+      const rows = [['Datum', 'Uhrzeit', 'Ereignis', 'Ende', 'Stärke', 'Medikament', 'Dosis', 'Art', 'ISO_Zeitstempel']];
+      entries.forEach(e => {
+        const d = new Date(e.timestamp);
+        const end = e.end ? new Date(e.end) : null;
+        const date = x => x.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        rows.push([date(d), fmtTime(d), typeLabel(e), end ? `${date(end)} ${fmtTime(end)}` : '',
+          e.strength, e.med, e.dose, e.medClass ? MED_CLASSES[e.medClass] : '', e.timestamp]);
+      });
+      return '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
+    }
+
+    $('exportCsvBtn').addEventListener('click', () => {
+      if (!entries.length) return alert('Keine Einträge zum Exportieren vorhanden.');
+      deliverFile(`migraene-protokoll-${dayKey(new Date())}.csv`, buildCsv(), 'text/csv');
+    });
+
+    $('backupBtn').addEventListener('click', async () => {
+      if (!entries.length) return alert('Keine Einträge zum Sichern vorhanden.');
+      const data = JSON.stringify({ app: 'migraene-log', version: 2, entries }, null, 2);
+      if (!await deliverFile(`migraene-backup-${dayKey(new Date())}.json`, data, 'application/json')) return;
+      try { localStorage.setItem(BACKUP_KEY, new Date().toISOString()); } catch (e) { /* nur Anzeige */ }
+      renderBackupInfo();
+    });
+
+    $('importBtn').addEventListener('click', () => $('importFile').click());
+    $('importFile').addEventListener('change', async ev => {
+      const file = ev.target.files[0];
+      ev.target.value = '';
+      if (!file) return;
+      let list;
+      try {
+        const data = JSON.parse(await file.text());
+        list = Array.isArray(data) ? data : data.entries;
+        if (!Array.isArray(list)) throw new Error('Format');
+      } catch (e) {
+        return alert('Diese Datei ist kein gültiges Backup. Es wurde nichts geändert.');
+      }
+      // Zusammenführen: vorhandene Einträge bleiben, fehlende kommen dazu
+      const known = new Set(entries.map(e => e.id));
+      const added = [];
+      let invalid = 0;
+      list.forEach(item => {
+        const e = cleanEntry(item);
+        if (!e) return invalid++;
+        if (known.has(e.id)) return;
+        known.add(e.id);
+        added.push(e);
+      });
+      if (added.length && !commit([...entries, ...added])) return;
+      showToast(`${added.length} ${added.length === 1 ? 'Eintrag' : 'Einträge'} ergänzt` + (invalid ? `, ${invalid} unlesbar` : ''));
+    });
+
+    $('copyBtn').addEventListener('click', async () => {
+      if (!entries.length) return alert('Keine Einträge vorhanden.');
+      const text = entries.map(e => [formatDateTime(e.timestamp), typeLabel(e), details(e)].filter(Boolean).join(' – ')).join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Verlauf kopiert');
+      } catch (err) {
+        alert('Kopieren fehlgeschlagen.');
+      }
+    });
+
+    /* ---------- Bedienung und Start ---------- */
+
+    $('btnMigraine').addEventListener('click', () => addEntry('migraine'));
+    $('btnPill').addEventListener('click', () => addEntry('pill'));
+    $('toastUndo').addEventListener('click', () => { const undo = undoAction; hideToast(); if (undo) undo(); });
+    $('toastDetails').addEventListener('click', () => openEdit(toastEntryId));
+    $('logList').addEventListener('click', ev => {
+      const item = ev.target.closest('.log-item');
+      if (item) openEdit(item.dataset.id);
+    });
+    const moveMonth = n => { shownMonth = new Date(shownMonth.getFullYear(), shownMonth.getMonth() + n, 1); renderMonth(); };
+    $('prevMonth').addEventListener('click', () => moveMonth(-1));
+    $('nextMonth').addEventListener('click', () => moveMonth(1));
+
+    // Änderungen aus einem zweiten Tab übernehmen
+    window.addEventListener('storage', ev => {
+      if (ev.key === STORAGE_KEY) { entries = loadEntries(); render(); }
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { updateClock(); renderMonth(); } });
+
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    updateClock();
+    setInterval(updateClock, 5000);
+    render();
+  </script>
+</body>
+</html>
